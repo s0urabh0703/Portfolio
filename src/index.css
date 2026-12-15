@@ -99,3 +99,61 @@ body {
 .delay-400 { animation-delay: 0.4s; animation-fill-mode: both; }
 .delay-500 { animation-delay: 0.5s; animation-fill-mode: both; }
 .delay-600 { animation-delay: 0.6s; animation-fill-mode: both; }
+
+/* =========================================
+   Mobile Responsiveness & Accessibility
+   ========================================= */
+
+/* Prevent mobile browser text inflation */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Mobile-specific improvements */
+@media (max-width: 767px) {
+  /* Prevent fixed navbar from covering section headings */
+  html {
+    scroll-padding-top: 80px;
+  }
+
+  /* Prevent media from exceeding the screen width */
+  img,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  /* Prevent automatic input zoom on iOS */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Improve touchscreen interactions */
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+}
+
+/* Respect system accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

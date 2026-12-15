@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { personalInfo, currentlyExploring } from '../data/portfolioData';
-import { BookOpen, Code2, Compass, Layers, ChevronLeft, ChevronRight, Image as ImageIcon, Sparkles } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { currentlyExploring } from '../data/portfolioData';
+import { BookOpen, Code2, Compass, Layers, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import ScrollReveal from './ScrollReveal';
 
 export default function About() {
@@ -48,8 +48,49 @@ export default function About() {
     setActivePhoto((prev) => (prev - 1 + myPhotos.length) % myPhotos.length);
   };
 
+  // Track a single pointer gesture without triggering extra renders.
+  const gesture = useRef(null);
+
+  const handlePointerDown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    gesture.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerUp = (event) => {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    gesture.current = null;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+
+    // Horizontal swipes navigate; vertical gestures do not.
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (dx > 0) prevPhoto();
+      else nextPhoto();
+    } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+      nextPhoto();
+    }
+  };
+
+  const handlePointerCancel = (event) => {
+    if (gesture.current?.id === event.pointerId) gesture.current = null;
+  };
+
+  const handlePhotoKeyDown = (event) => {
+    if (['Enter', ' ', 'ArrowRight', 'ArrowLeft'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === 'ArrowLeft') prevPhoto();
+      else nextPhoto();
+    }
+  };
+
   return (
-    <section id="about" className="py-24 relative overflow-hidden">
+    <section id="about" className="py-16 sm:py-24 relative overflow-hidden">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         
         {/* Section Header with Scroll Reveal */}
@@ -63,10 +104,10 @@ export default function About() {
           </div>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           
           {/* Narrative Column */}
-          <div className="lg:col-span-7 space-y-5 text-slate-300 leading-relaxed text-sm sm:text-base">
+          <div className="lg:col-span-7 min-w-0 space-y-5 text-slate-300 leading-relaxed text-sm sm:text-base">
             <ScrollReveal direction="up" delay={100}>
               <p>
                 I'm a Computer Science and Engineering undergraduate specializing in <strong className="text-cyan-300 font-medium">Data Science</strong> at Amity University Madhya Pradesh, Gwalior.
@@ -146,7 +187,7 @@ export default function About() {
           </div>
 
           {/* Right Column: Replaced with Animated Interactive 2-3 Photos Stack */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 min-w-0">
             <ScrollReveal direction="pop" delay={200}>
               <div className="relative">
                 
@@ -155,12 +196,20 @@ export default function About() {
                   
                   {/* Photo Display Window with Smooth Transitions */}
                   <div 
-                    onClick={nextPhoto}
-                    className="relative aspect-[4/5] w-full rounded-xl overflow-hidden cursor-pointer select-none bg-gradient-to-b from-[#181a24] to-[#0a0c12] border border-white/[0.06] flex flex-col justify-between p-5"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Photo ${activePhoto + 1} of ${myPhotos.length}: ${myPhotos[activePhoto].title}. Tap for next photo or use arrow keys.`}
+                    onPointerDown={handlePointerDown}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerCancel}
+                    onLostPointerCapture={handlePointerCancel}
+                    onKeyDown={handlePhotoKeyDown}
+                    onClick={(event) => { if (event.detail === 0 && !event.nativeEvent.pointerType) nextPhoto(); }}
+                    className="touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 relative aspect-[4/5] w-full rounded-xl overflow-hidden cursor-pointer select-none bg-gradient-to-b from-[#181a24] to-[#0a0c12] border border-white/[0.06] flex flex-col justify-between p-3 sm:p-5"
                   >
                     
                     {/* Top status bar inside photo card */}
-                    <div className="w-full flex items-center justify-between text-xs font-mono z-20">
+                    <div className="w-full flex flex-wrap gap-2 items-center justify-between text-xs font-mono z-20">
                       <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-emerald-400 flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         {myPhotos[activePhoto].tag}
@@ -173,12 +222,14 @@ export default function About() {
                     {/* Image Container with Fallback Graphic if no image file */}
                     <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
                       <img 
+                        key={myPhotos[activePhoto].id}
+                        draggable={false}
                         src={myPhotos[activePhoto].src} 
                         alt={myPhotos[activePhoto].title}
                         onError={(e) => {
                           e.target.style.display = 'none';
                         }}
-                        className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+                        className="absolute inset-0 z-10 w-full h-full object-cover transition-transform duration-700 hover:scale-105"
                       />
                       
                       {/* Stylized Modern Fallback Graphic (shows if image file is still placeholder) */}
@@ -193,8 +244,8 @@ export default function About() {
                     </div>
 
                     {/* Bottom Caption Overlay */}
-                    <div className="relative z-20 p-3.5 rounded-xl bg-black/75 backdrop-blur-md border border-white/10 transition-all">
-                      <div className="flex items-center justify-between">
+                    <div className="relative z-20 p-2.5 sm:p-3.5 rounded-xl bg-black/75 backdrop-blur-md border border-white/10 transition-all">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h4 className="text-sm font-bold text-white tracking-tight">
                             {myPhotos[activePhoto].title}
@@ -204,7 +255,7 @@ export default function About() {
                           </p>
                         </div>
                         <span className="text-[11px] font-mono text-slate-400">
-                          Tap to swap ↻
+                          Swipe / tap ↻
                         </span>
                       </div>
                     </div>
@@ -218,25 +269,31 @@ export default function About() {
                         <button
                           key={idx}
                           onClick={() => setActivePhoto(idx)}
-                          className={`h-1.5 rounded-full transition-all ${
-                            activePhoto === idx ? "w-6 bg-cyan-400" : "w-1.5 bg-white/20 hover:bg-white/40"
+                          type="button"
+                          aria-current={activePhoto === idx ? "true" : undefined}
+                          className={`relative h-11 min-w-[44px] flex items-center justify-center rounded-full transition-all ${
+                            activePhoto === idx ? "text-cyan-400" : "text-white/20 hover:text-white/40"
                           }`}
                           aria-label={`Go to photo ${idx + 1}`}
-                        />
+                        >
+                          <span className={`h-1.5 rounded-full bg-current transition-all ${activePhoto === idx ? "w-6" : "w-1.5"}`} />
+                        </button>
                       ))}
                     </div>
 
                     <div className="flex items-center gap-1 text-slate-400 font-mono text-xs">
                       <button
                         onClick={prevPhoto}
-                        className="p-1 rounded bg-white/[0.04] hover:bg-white/[0.1] hover:text-white transition-colors"
+                        type="button"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded bg-white/[0.04] hover:bg-white/[0.1] hover:text-white transition-colors"
                         aria-label="Previous photo"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <button
                         onClick={nextPhoto}
-                        className="p-1 rounded bg-white/[0.04] hover:bg-white/[0.1] hover:text-white transition-colors"
+                        type="button"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded bg-white/[0.04] hover:bg-white/[0.1] hover:text-white transition-colors"
                         aria-label="Next photo"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -248,7 +305,7 @@ export default function About() {
 
                 {/* Helpful Instruction Tip */}
                 <p className="text-center text-[11px] font-mono text-slate-500 mt-2.5">
-                  💡 Drop your pictures in <code className="text-cyan-400">public/photos/photo1.jpg</code>, <code className="text-cyan-400">photo2.jpg</code> to display your photos!
+                  Swipe left or right, or tap the photo to explore.
                 </p>
 
               </div>

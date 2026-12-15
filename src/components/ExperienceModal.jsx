@@ -1,5 +1,5 @@
-
-import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import React, { useEffect, useRef } from 'react';
 import {
   X,
   CheckCircle,
@@ -47,23 +47,40 @@ const featureIcons = {
 
 export default function ExperienceModal({ experience, onClose }) {
 
-  // Escape key and background scroll lock
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  const isOpen = Boolean(experience && !experience.placeholder);
+
   useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const scrollX = window.scrollX;
+    const saved = {};
+    for (const key of ['overflow', 'position', 'top', 'left', 'width']) saved[key] = body.style[key];
+    Object.assign(body.style, { overflow: 'hidden', position: 'fixed', top: `-${scrollY}px`, left: `-${scrollX}px`, width: '100%' });
+    closeRef.current?.focus({ preventScroll: true });
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const nodes = Array.from(dialogRef.current?.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]') || []).filter(el => el.getClientRects().length);
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      if (!first) { e.preventDefault(); return; }
+      if (!dialogRef.current.contains(document.activeElement) || (e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
+        e.preventDefault(); (e.shiftKey ? last : first).focus();
+      }
     };
-
-    const previousOverflow = document.body.style.overflow;
-
-    document.body.style.overflow = 'hidden';
-
-    window.addEventListener('keydown', handleKeyDown);
-
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      Object.assign(body.style, saved);
+      window.scrollTo({ top: scrollY, left: scrollX, behavior: 'instant' });
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, [isOpen]);
 
   if (!experience || experience.placeholder) return null;
 
@@ -71,30 +88,31 @@ export default function ExperienceModal({ experience, onClose }) {
 
   const isProfessional = experience.id === 'chegg-expert';
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
       onClick={onClose}
     >
 
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="experience-modal-title"
-        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-[#11131c] border border-cyan-500/30 shadow-2xl shadow-black/80 overflow-hidden"
+        className="relative w-full max-w-3xl max-h-[92vh] supports-[height:100dvh]:max-h-[calc(100dvh-24px)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-48px)] flex flex-col rounded-2xl bg-[#11131c] border border-cyan-500/30 shadow-2xl shadow-black/80 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
 
         {/* Sticky Terminal Header */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#181b28] border-b border-white/[0.08] flex items-center justify-between">
+        <div className="shrink-0 px-3 sm:px-6 py-2 bg-[#181b28] border-b border-white/[0.08] flex items-center justify-between">
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
 
-            <div className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
-            <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+            <div className="w-2.5 h-2.5 shrink-0 rounded-full bg-rose-500/80" />
+            <div className="w-2.5 h-2.5 shrink-0 rounded-full bg-amber-500/80" />
+            <div className="w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-500/80" />
 
-            <span className="ml-2 text-[11px] sm:text-xs font-mono text-slate-400">
+            <span className="ml-1 min-w-0 break-all text-[10px] sm:text-xs font-mono text-slate-400">
               {isProfessional
                 ? 'experience_details'
                 : 'hackathon_case_study'}
@@ -104,8 +122,9 @@ export default function ExperienceModal({ experience, onClose }) {
 
           <button
             type="button"
+            ref={closeRef}
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+            className="shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 rounded-md hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -114,7 +133,7 @@ export default function ExperienceModal({ experience, onClose }) {
         </div>
 
         {/* Scrollable Modal Content */}
-        <div className="overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-6">
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-7 space-y-5 sm:space-y-6 [overflow-wrap:anywhere]">
 
           {/* Event Header */}
           <div>
@@ -183,7 +202,7 @@ export default function ExperienceModal({ experience, onClose }) {
             )}
 
             {experience.description && (
-              <p className="mt-4 text-xs sm:text-sm text-slate-400 leading-relaxed">
+              <p className="mt-4 text-sm text-slate-400 leading-relaxed">
                 {experience.description}
               </p>
             )}
@@ -196,7 +215,7 @@ export default function ExperienceModal({ experience, onClose }) {
             experience.teamId ||
             experience.problemId) && (
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
 
               {[
                 {
@@ -243,7 +262,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Target className="w-4 h-4 text-rose-400" />
+                <Target className="w-4 h-4 shrink-0 text-rose-400" />
 
                 <h4 className="text-sm font-semibold text-rose-300">
                   Problem Statement & Challenge
@@ -251,7 +270,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-slate-300 leading-relaxed">
                 {experience.problem}
               </p>
 
@@ -266,7 +285,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Lightbulb className="w-4 h-4 text-cyan-400" />
+                <Lightbulb className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm font-semibold text-cyan-300">
 
@@ -280,7 +299,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-slate-300 leading-relaxed">
                 {experience.solution}
               </p>
 
@@ -295,7 +314,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Cpu className="w-4 h-4 text-cyan-400" />
+                <Cpu className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm sm:text-base font-semibold text-white">
 
@@ -307,7 +326,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
                 {experience.features.map((feature, idx) => {
 
@@ -322,7 +341,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
                       <div className="w-9 h-9 flex items-center justify-center rounded-lg bg-cyan-500/10 border border-cyan-500/15 mb-3 group-hover:bg-cyan-500/15 transition-colors">
 
-                        <Icon className="w-4 h-4 text-cyan-400" />
+                        <Icon className="w-4 h-4 shrink-0 text-cyan-400" />
 
                       </div>
 
@@ -353,7 +372,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Layers className="w-4 h-4 text-cyan-400" />
+                <Layers className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm sm:text-base font-semibold text-white">
 
@@ -399,7 +418,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
                         <div className="flex justify-center py-2">
 
-                          <ArrowDown className="w-4 h-4 text-slate-600" />
+                          <ArrowDown className="w-4 h-4 shrink-0 text-slate-600" />
 
                         </div>
 
@@ -424,7 +443,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Code2 className="w-4 h-4 text-cyan-400" />
+                <Code2 className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm sm:text-base font-semibold text-white">
 
@@ -460,7 +479,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <UserRound className="w-4 h-4 text-cyan-400" />
+                <UserRound className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm font-semibold text-white">
                   My Role & Contributions
@@ -468,7 +487,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-slate-300 leading-relaxed">
                 {experience.contribution}
               </p>
 
@@ -483,7 +502,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Award className="w-4 h-4 text-cyan-400" />
+                <Award className="w-4 h-4 shrink-0 text-cyan-400" />
 
                 <h4 className="text-sm sm:text-base font-semibold text-white">
                   Key Learnings & Highlights
@@ -500,9 +519,9 @@ export default function ExperienceModal({ experience, onClose }) {
                     className="flex items-start gap-2.5 p-3 rounded-lg bg-white/[0.02] border border-white/[0.05]"
                   >
 
-                    <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <CheckCircle className="w-4 h-4 shrink-0 text-emerald-400 shrink-0 mt-0.5" />
 
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <p className="text-sm text-slate-300 leading-relaxed">
                       {point}
                     </p>
 
@@ -523,7 +542,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               <div className="flex items-center gap-2 mb-3">
 
-                <Trophy className="w-4 h-4 text-emerald-400" />
+                <Trophy className="w-4 h-4 shrink-0 text-emerald-400" />
 
                 <h4 className="text-sm font-semibold text-emerald-300">
                   Project Outcome
@@ -531,7 +550,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-slate-300 leading-relaxed">
                 {experience.outcome}
               </p>
 
@@ -542,20 +561,20 @@ export default function ExperienceModal({ experience, onClose }) {
         </div>
 
         {/* Sticky Footer */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#0c0e14] border-t border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 sm:px-6 py-2 bg-[#0c0e14] border-t border-white/[0.08] flex items-center justify-between gap-3">
 
           <span className="hidden sm:block text-[10px] font-mono text-slate-500">
             Press ESC or click outside to dismiss
           </span>
 
           <span className="sm:hidden text-[10px] font-mono text-slate-500">
-            Case Study
+            {isProfessional ? "Experience" : "Case Study"}
           </span>
 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition-all active:scale-95"
+            className="min-h-[44px] shrink-0 px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition-all active:scale-95"
           >
             Close Window
           </button>
@@ -564,6 +583,7 @@ export default function ExperienceModal({ experience, onClose }) {
 
       </div>
 
-    </div>
+    </div>,
+    document.body
   );
 }
